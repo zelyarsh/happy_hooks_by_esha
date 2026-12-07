@@ -42,7 +42,7 @@ function NewArrivalTable({ arrivals, onView, onEdit }) {
               <td>{item.stock}</td>
               <td>
                 <button
-                  onClick={() => toggleStatus(item.id)}
+                  onClick={() => toggleStatus(item._id ?? item.id)}
                   className={`px-3 py-1 rounded-full text-sm font-semibold transition ${
                     item.status === "Active" ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"
                   }`}
@@ -55,7 +55,7 @@ function NewArrivalTable({ arrivals, onView, onEdit }) {
                   <button onClick={() => onView(item)} className="bg-blue-500 text-white w-10 h-10 rounded-xl hover:bg-blue-600"><FaEye /></button>
                   <button onClick={() => onEdit(item)} className="bg-yellow-500 text-white w-10 h-10 rounded-xl hover:bg-yellow-600"><FaEdit /></button>
                   <button
-                    onClick={() => { if (window.confirm(`Remove ${item.name} from New Arrivals?`)) deleteProduct(item.id); }}
+                    onClick={() => { if (window.confirm(`Remove ${item.name} from New Arrivals?`)) deleteProduct(item._id ?? item.id); }}
                     className="bg-red-500 text-white w-10 h-10 rounded-xl hover:bg-red-600"
                   >
                     <FaTrash />

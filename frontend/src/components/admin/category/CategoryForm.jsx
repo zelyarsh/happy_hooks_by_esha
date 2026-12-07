@@ -48,7 +48,7 @@ function CategoryForm({ category, onSave, onClose }) {
       const url = await uploadFile(file);
       setForm((prev) => ({ ...prev, image: url }));
     } catch (error) {
-      setForm((prev) => ({ ...prev, image: URL.createObjectURL(file) }));
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploading(false);
     }

@@ -67,9 +67,11 @@ function CategoryTable({ search }) {
     <>
       <BulkCategoryActions
         selected={selected}
-        onDelete={() => {
-          bulkDelete(selected);
+        onDelete={async () => {
+          if (!window.confirm(`Delete ${selected.length} categories? This cannot be undone.`)) return;
+          const result = await bulkDelete(selected);
           setSelected([]);
+          if (!result?.success) alert(result?.message || "Some categories could not be deleted.");
         }}
         onActivate={() => bulkActivate(selected)}
         onDeactivate={() => bulkDeactivate(selected)}
@@ -262,7 +264,11 @@ function CategoryTable({ search }) {
           setDeleteOpen(false);
           setCurrentCategory(null);
         }}
-        onDelete={deleteCategory}
+        onDelete={async (id) => {
+          const result = await deleteCategory(id);
+          // e.g. the category still has sub categories or products
+          if (!result?.success) alert(result?.message || "Could not delete this category.");
+        }}
       />
 
       <ViewCategoryModal

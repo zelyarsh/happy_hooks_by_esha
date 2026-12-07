@@ -16,9 +16,7 @@ if(!open || !subCategory) return null;
 
 
 
-const parentCategory = categories.find(
-item => item.id === subCategory.categoryId
-);
+const parentCategory = { name: subCategory.parentName || subCategory.category?.name || categories.find(item => String(item._id) === String(subCategory.categoryId))?.name };
 
 
 
@@ -109,7 +107,7 @@ flex-1
 
 
 
-<img
+{subCategory.image && <img
 
 src={subCategory.image}
 
@@ -122,7 +120,7 @@ rounded-3xl
 object-cover
 "
 
-/>
+/>}
 
 
 
@@ -160,7 +158,7 @@ Parent Category
 </p>
 
 <h3 className="text-xl font-bold">
-{parentCategory?.name}
+{parentCategory?.name || "—"}
 </h3>
 
 </div>
@@ -226,7 +224,7 @@ Created Date
 </p>
 
 <h3 className="font-bold">
-{subCategory.createdAt}
+{subCategory.createdAt ? new Date(subCategory.createdAt).toLocaleDateString() : "—"}
 </h3>
 
 </div>

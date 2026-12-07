@@ -1,7 +1,7 @@
 import { FaTimes } from "react-icons/fa";
 import SubCategoryForm from "./SubCategoryForm";
 
-function SubCategoryModal({ open, subCategory, onClose, onSave }) {
+function SubCategoryModal({ open, subCategory, defaultCategoryId, onClose, onSave }) {
   if (!open) return null;
 
   return (
@@ -28,6 +28,7 @@ function SubCategoryModal({ open, subCategory, onClose, onSave }) {
         <div className="flex-1 overflow-y-auto min-h-0 p-6 sm:p-8">
           <SubCategoryForm
             subCategory={subCategory}
+            defaultCategoryId={defaultCategoryId}
             onSave={onSave}
             onClose={onClose}
           />

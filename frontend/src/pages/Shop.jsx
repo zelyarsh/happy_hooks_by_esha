@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { useProducts } from "../context/ProductContext";
 import { useCategories } from "../context/CategoryContext";
+import { useSubCategories } from "../context/SubCategoryContext";
 import { mapStorefrontProducts } from "../utils/mapStorefrontProduct";
 import ProductCard from "../components/product/ProductCard";
 import ShopBanner from "../components/shop/ShopBanner";
@@ -10,6 +11,7 @@ import ShopBanner from "../components/shop/ShopBanner";
 function Shop() {
   const { products, loading } = useProducts();
   const { categories } = useCategories();
+  const { subCategories = [] } = useSubCategories();
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -20,6 +22,7 @@ function Shop() {
   const [search, setSearch] = useState(urlSearch);
 
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedSub, setSelectedSub] = useState("");
   const [sortBy, setSortBy] = useState("Newest");
 
   // Keep input synced with URL
@@ -31,6 +34,21 @@ function Shop() {
     () => ["All", ...categories.filter((c) => c.status === "Active").map((c) => c.name)],
     [categories]
   );
+
+  // Sub categories of the chosen category, shown as a second row of filters
+  const currentCategory = categories.find(
+    (c) => c.name === selectedCategory && c.status === "Active"
+  );
+  const subOptions = currentCategory
+    ? subCategories
+        .filter((s) => s.categoryId === String(currentCategory._id) && s.status === "Active")
+        .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+    : [];
+
+  const chooseCategory = (name) => {
+    setSelectedCategory(name);
+    setSelectedSub("");
+  };
 
   const storefrontProducts = useMemo(() => mapStorefrontProducts(products), [products]);
 
@@ -46,7 +64,10 @@ function Shop() {
       selectedCategory === "All" ||
       product.category === selectedCategory;
 
-    return matchesSearch && matchesCategory;
+    const productSubId = String(product.subCategoryId?._id || product.subCategoryId || "");
+    const matchesSub = !selectedSub || productSubId === selectedSub;
+
+    return matchesSearch && matchesCategory && matchesSub;
   });
 
   // Sorting
@@ -108,7 +129,7 @@ function Shop() {
 
             <button
               key={category}
-              onClick={() => setSelectedCategory(category)}
+              onClick={() => chooseCategory(category)}
               className={`px-6 py-3 rounded-full font-medium transition ${
                 selectedCategory === category
                   ? "bg-pink-500 text-white"
@@ -121,6 +142,30 @@ function Shop() {
           ))}
 
         </div>
+
+        {subOptions.length > 0 && (
+          <div className="flex flex-wrap gap-3 -mt-4 mb-10">
+            <button
+              onClick={() => setSelectedSub("")}
+              className={`px-5 py-2 rounded-full text-sm font-medium transition ${
+                !selectedSub ? "bg-rose-400 text-white" : "bg-white hover:bg-pink-100"
+              }`}
+            >
+              All {selectedCategory}
+            </button>
+            {subOptions.map((sub) => (
+              <button
+                key={sub._id}
+                onClick={() => setSelectedSub(String(sub._id))}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition ${
+                  selectedSub === String(sub._id) ? "bg-rose-400 text-white" : "bg-white hover:bg-pink-100"
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Search + Sort */}
 

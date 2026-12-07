@@ -258,6 +258,25 @@ const updateSubCategory = async (req, res) => {
       subCategory.displayOrder = displayOrder;
     }
 
+    // Prevent renaming/moving into a name that already exists
+    // in the same category (create already checks this)
+    const duplicate = await SubCategory.findOne({
+      _id: { $ne: subCategory._id },
+      categoryId: subCategory.categoryId,
+      $or: [
+        { name: subCategory.name },
+        { slug: subCategory.slug },
+      ],
+    });
+
+    if (duplicate) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This subcategory already exists in the selected category",
+      });
+    }
+
     const updatedSubCategory =
       await subCategory.save();
 

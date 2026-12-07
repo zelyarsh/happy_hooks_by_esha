@@ -7,11 +7,15 @@ import SubCategoryTable from "../../components/admin/subCategory/SubCategoryTabl
 import SubCategoryModal from "../../components/admin/subCategory/SubCategoryModal";
 
 import { useSubCategories } from "../../context/SubCategoryContext";
+import { useToast } from "../../context/ToastContext";
 
 function SubCategories() {
   const { addSubCategory } = useSubCategories();
+  const { showToast } = useToast();
 
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [open, setOpen] = useState(false);
 
   return (
@@ -23,22 +27,32 @@ function SubCategories() {
       <SubCategoryToolbar
         search={search}
         setSearch={setSearch}
+        categoryFilter={categoryFilter}
+        setCategoryFilter={setCategoryFilter}
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
         onAdd={() => setOpen(true)}
       />
 
-      <SubCategoryTable search={search} />
+      <SubCategoryTable
+        search={search}
+        categoryFilter={categoryFilter}
+        statusFilter={statusFilter}
+      />
 
       <SubCategoryModal
         open={open}
         subCategory={null}
+        defaultCategoryId={categoryFilter}
         onClose={() => setOpen(false)}
         onSave={async (data) => {
           const result = await addSubCategory(data);
 
           if (result.success) {
+            showToast({ type: "success", title: "Sub category added", message: `"${data.name}" was created.` });
             setOpen(false);
           } else {
-            alert(result.message);
+            showToast({ type: "error", title: "Could not save", message: result.message });
           }
         }}
       />

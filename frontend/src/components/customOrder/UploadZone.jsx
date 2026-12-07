@@ -1,3 +1,4 @@
+import { previewUrl } from "../../utils/image";
 import { useRef } from "react";
 import { FaCloudUploadAlt, FaTrash } from "react-icons/fa";
 
@@ -62,7 +63,7 @@ function UploadSection({ image, onImageSelect }) {
         <div className="border rounded-3xl p-5">
 
           <img
-            src={URL.createObjectURL(image)}
+            src={previewUrl(image)}
             alt="Preview"
             className="w-full h-72 object-cover rounded-2xl"
           />

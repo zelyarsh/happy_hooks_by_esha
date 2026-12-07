@@ -9,8 +9,6 @@ import { uploadFile, uploadFiles } from "../../../services/uploadService";
 
 function ProductGallery({
   form,
-  uploadMainImage,
-  uploadGallery,
   setForm,
   imageError,
 }) {
@@ -30,6 +28,7 @@ function ProductGallery({
 
   const handleMainImage = async (e) => {
     const file = e.target.files[0];
+    e.target.value = "";
     if (!file) return;
 
     try {
@@ -38,8 +37,7 @@ function ProductGallery({
       setForm((prev) => ({ ...prev, image: url }));
     } catch (error) {
       console.error("Failed to upload image:", error);
-      // fall back to a local preview so the form can still be edited/submitted
-      uploadMainImage(e);
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploadingMain(false);
     }
@@ -47,15 +45,17 @@ function ProductGallery({
 
   const handleGalleryUpload = async (e) => {
     const files = [...e.target.files];
+    e.target.value = "";
     if (!files.length) return;
 
     try {
       setUploadingGallery(true);
       const urls = await uploadFiles(files);
-      setForm((prev) => ({ ...prev, images: urls }));
+      // add to the gallery instead of replacing what is already there
+      setForm((prev) => ({ ...prev, images: [...(prev.images || []), ...urls] }));
     } catch (error) {
       console.error("Failed to upload gallery images:", error);
-      uploadGallery(e);
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploadingGallery(false);
     }

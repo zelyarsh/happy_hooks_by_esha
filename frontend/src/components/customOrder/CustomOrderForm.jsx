@@ -1,5 +1,5 @@
 import ProductTypeCards from "./ProductTypeCards";
-import ColorSelector from "./ColorSelector";
+import ColorSelector, { describeColors } from "./ColorSelector";
 import UploadSection from "./UploadSection";
 import BudgetSelector from "./BudgetSelector";
 import CitySelector from "./CitySelector";
@@ -7,6 +7,12 @@ import DeliveryInfo from "./DeliveryInfo";
 import { useState } from "react";
 import CustomOrderSuccessModal from "./CustomOrderSuccessModal";
 import { useToast } from "../../context/ToastContext";
+
+const emptyColorChoice = {
+  colors: [],
+  customColor: "",
+  customShade: "",
+};
 
 function CustomOrderForm({ formData, setFormData }) {
   const { showToast } = useToast();
@@ -55,6 +61,7 @@ const handleSubmit = (e) => {
     email: "",
     productType: "",
     color: "",
+    colorChoice: emptyColorChoice,
     budget: "",
     city: "",
     address: "",
@@ -104,20 +111,6 @@ const handleSubmit = (e) => {
   </div>
 </div>
 
-    <div className="mb-8">
-
-<ColorSelector
-selectedColor={formData.color}
-setSelectedColor={(value)=>
-setFormData(prev=>({
-...prev,
-color:value,
-}))
-}
-/>
-
-</div>
-       
       {/* Phone */}
 
       <div className="mb-6">
@@ -167,20 +160,18 @@ color:value,
         />
       </div>
 
-      {/* Color */}
+      {/* Color: preset swatches and/or the customer's own colour */}
 
-      <div className="mb-6">
-        <label className="font-semibold block mb-2">
-          Preferred Color
-        </label>
-
-        <input
-          type="text"
-          name="color"
-          value={formData.color}
-          onChange={handleChange}
-          placeholder="Pink, White, Yellow..."
-          className="w-full border rounded-2xl p-4 focus:border-pink-500 outline-none"
+      <div className="mb-10">
+        <ColorSelector
+          value={formData.colorChoice || emptyColorChoice}
+          onChange={(colorChoice) =>
+            setFormData((prev) => ({
+              ...prev,
+              colorChoice,
+              color: describeColors(colorChoice),
+            }))
+          }
         />
       </div>
 

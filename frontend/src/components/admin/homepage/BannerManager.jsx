@@ -19,7 +19,7 @@ function BannerManager() {
       const url = await uploadFile(file);
       setImage(url);
     } catch (error) {
-      setImage(URL.createObjectURL(file));
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploading(false);
     }

@@ -1,4 +1,6 @@
 const Category = require("../models/Category");
+const SubCategory = require("../models/SubCategory");
+const Product = require("../models/Product");
 
 // Generate slug
 const generateSlug = (name) => {
@@ -213,6 +215,23 @@ const deleteCategory = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Category not found.",
+      });
+    }
+
+    // Don't leave sub categories / products pointing at a deleted category
+    const [subCategoryCount, productCount] = await Promise.all([
+      SubCategory.countDocuments({ categoryId: id }),
+      Product.countDocuments({ categoryId: id }),
+    ]);
+
+    if (subCategoryCount || productCount) {
+      const parts = [];
+      if (subCategoryCount) parts.push(`${subCategoryCount} sub categor${subCategoryCount === 1 ? "y" : "ies"}`);
+      if (productCount) parts.push(`${productCount} product${productCount === 1 ? "" : "s"}`);
+
+      return res.status(400).json({
+        success: false,
+        message: `"${category.name}" still has ${parts.join(" and ")}. Move or delete them first, or set the category to Inactive instead.`,
       });
     }
 

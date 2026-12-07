@@ -70,9 +70,8 @@ Cancel
 
 onClick={()=>{
 
-onDelete(subCategory.id);
-
-onClose();
+// parent closes the modal once the delete succeeds
+onDelete(subCategory._id ?? subCategory.id);
 
 }}
 

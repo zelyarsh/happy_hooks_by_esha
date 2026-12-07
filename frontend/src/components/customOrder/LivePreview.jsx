@@ -1,3 +1,4 @@
+import { previewUrl } from "../../utils/image";
 import {
   FaUser,
   FaPhone,
@@ -12,6 +13,26 @@ import {
   FaHome,
   FaStickyNote,
 } from "react-icons/fa";
+
+const InfoCard = ({ icon, title, value }) => (
+  <div className="flex items-center gap-4">
+
+    <div className="w-12 h-12 rounded-full bg-pink-100 flex items-center justify-center flex-shrink-0">
+      {icon}
+    </div>
+
+    <div className="min-w-0">
+      <p className="text-gray-500 text-sm">
+        {title}
+      </p>
+
+      <h3 className="font-semibold break-words">
+        {value}
+      </h3>
+    </div>
+
+  </div>
+);
 
 function LivePreview({
   formData = {
@@ -28,26 +49,6 @@ function LivePreview({
     image: null,
   },
 }) {
-  const InfoCard = ({ icon, title, value }) => (
-    <div className="flex items-center gap-4">
-
-      <div className="w-12 h-12 rounded-full bg-pink-100 flex items-center justify-center flex-shrink-0">
-        {icon}
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-gray-500 text-sm">
-          {title}
-        </p>
-
-        <h3 className="font-semibold break-words">
-          {value}
-        </h3>
-      </div>
-
-    </div>
-  );
-
   return (
     <div className="sticky top-28">
 
@@ -170,7 +171,7 @@ function LivePreview({
           {formData.image && (
 
             <img
-              src={URL.createObjectURL(formData.image)}
+              src={previewUrl(formData.image)}
               alt="Preview"
               className="rounded-2xl w-full h-60 object-cover shadow-lg"
             />

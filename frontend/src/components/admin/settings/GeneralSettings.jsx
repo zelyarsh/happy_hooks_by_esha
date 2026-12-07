@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FaStore, FaSave, FaUpload } from "react-icons/fa";
 import { useSettings } from "../../../context/SettingsContext";
 import { useToast } from "../../../context/ToastContext";
+import { uploadFile } from "../../../services/uploadService";
 
 function GeneralSettings() {
   const { general, updateGeneral } = useSettings();
@@ -14,9 +15,24 @@ function GeneralSettings() {
 
   const handleChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
-  const handleFile = (field) => (e) => {
+  const [uploadingField, setUploadingField] = useState("");
+
+  // Upload to the server so the logo/favicon still works after a refresh
+  // (a local blob: preview link only exists in this browser tab).
+  const handleFile = (field) => async (e) => {
     const file = e.target.files[0];
-    if (file) setForm((prev) => ({ ...prev, [field]: URL.createObjectURL(file) }));
+    e.target.value = "";
+    if (!file) return;
+
+    setUploadingField(field);
+    try {
+      const url = await uploadFile(file);
+      setForm((prev) => ({ ...prev, [field]: url }));
+    } catch (error) {
+      showToast({ type: "error", title: "Upload failed", message: error.message });
+    } finally {
+      setUploadingField("");
+    }
   };
 
   const save = () => {
@@ -52,8 +68,8 @@ function GeneralSettings() {
           ) : (
             <FaUpload className="text-4xl text-pink-500 mb-3" />
           )}
-          {form.logo ? "Change Logo" : "Upload Logo"}
-          <input hidden type="file" accept="image/*" onChange={handleFile("logo")} />
+          {uploadingField === "logo" ? "Uploading..." : form.logo ? "Change Logo" : "Upload Logo"}
+          <input hidden type="file" accept="image/*" disabled={!!uploadingField} onChange={handleFile("logo")} />
         </label>
 
         <label className="border-2 border-dashed rounded-2xl p-8 flex flex-col items-center cursor-pointer hover:bg-pink-50 transition">
@@ -62,8 +78,8 @@ function GeneralSettings() {
           ) : (
             <FaUpload className="text-4xl text-pink-500 mb-3" />
           )}
-          {form.favicon ? "Change Favicon" : "Upload Favicon"}
-          <input hidden type="file" accept="image/*" onChange={handleFile("favicon")} />
+          {uploadingField === "favicon" ? "Uploading..." : form.favicon ? "Change Favicon" : "Upload Favicon"}
+          <input hidden type="file" accept="image/*" disabled={!!uploadingField} onChange={handleFile("favicon")} />
         </label>
       </div>
 

@@ -51,7 +51,7 @@ function DeleteCategoryModal({
 
           <button
             onClick={() => {
-              onDelete(category.id);
+              onDelete(category._id ?? category.id);
               onClose();
             }}
             className="px-6 py-3 rounded-xl bg-red-500 text-white"

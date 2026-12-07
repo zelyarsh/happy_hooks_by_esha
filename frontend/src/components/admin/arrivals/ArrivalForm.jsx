@@ -79,6 +79,7 @@ function ArrivalForm({ product, onDone }) {
 
   const handleImages = async (e) => {
     const files = [...e.target.files];
+    e.target.value = "";
     if (!files.length) return;
 
     try {
@@ -86,8 +87,7 @@ function ArrivalForm({ product, onDone }) {
       const urls = await uploadFiles(files);
       setForm((prev) => ({ ...prev, image: urls[0], images: urls.slice(1) }));
     } catch (error) {
-      const urls = files.map((f) => URL.createObjectURL(f));
-      setForm((prev) => ({ ...prev, image: urls[0], images: urls.slice(1) }));
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploadingImage(false);
     }
@@ -95,6 +95,7 @@ function ArrivalForm({ product, onDone }) {
 
   const handleVideo = async (e) => {
     const file = e.target.files[0];
+    e.target.value = "";
     if (!file) return;
 
     try {
@@ -102,7 +103,7 @@ function ArrivalForm({ product, onDone }) {
       const url = await uploadFile(file);
       setForm((prev) => ({ ...prev, video: url }));
     } catch (error) {
-      setForm((prev) => ({ ...prev, video: URL.createObjectURL(file) }));
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
     } finally {
       setUploadingVideo(false);
     }

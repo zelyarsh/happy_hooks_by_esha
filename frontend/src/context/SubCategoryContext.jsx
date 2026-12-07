@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -12,611 +13,216 @@ import {
   updateSubCategory as updateSubCategoryAPI,
   deleteSubCategory as deleteSubCategoryAPI,
 } from "../services/subCategoryService";
+import { slugify } from "../utils/image";
 
 const SubCategoryContext = createContext();
+
+// The API returns `categoryId` populated as { _id, name, slug }.
+// Most of the UI compares it with category ids as a string, which never
+// matched an object - so the parent showed "—", the product form listed no
+// sub categories, and edits sent an object back to the server and failed.
+// Normalise once here: `categoryId` is always the id string and
+// `category` holds the populated object.
+const idOf = (value) =>
+  value && typeof value === "object" ? String(value._id || "") : String(value || "");
+
+function normalize(item) {
+  const populated =
+    item.categoryId && typeof item.categoryId === "object" ? item.categoryId : item.category;
+
+  return {
+    ...item,
+    categoryId: idOf(item.categoryId || item.category),
+    category: populated && typeof populated === "object" ? populated : null,
+  };
+}
+
+// Only the fields the API accepts.
+function toPayload(item) {
+  const name = (item.name || "").trim();
+  return {
+    name,
+    slug: slugify(item.slug || name),
+    categoryId: idOf(item.categoryId || item.category),
+    description: (item.description || "").trim(),
+    image: item.image || "",
+    featured: Boolean(item.featured),
+    status: item.status === "Inactive" ? "Inactive" : "Active",
+    displayOrder: Number(item.displayOrder) || 1,
+  };
+}
+
+const fail = (message) => ({ success: false, message });
 
 export function SubCategoryProvider({ children }) {
   const [subCategories, setSubCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // ========================================
-  // FETCH
-  // ========================================
-
-  const fetchSubCategories = async () => {
+  const fetchSubCategories = useCallback(async () => {
     try {
       setLoading(true);
-
       const result = await getSubCategories();
-
-      setSubCategories(result.subCategories || []);
-    } catch (error) {
-      console.error(
-        "Failed to fetch subcategories:",
-        error
-      );
-
-      setSubCategories([]);
+      setSubCategories((result.subCategories || []).map(normalize));
+      setError("");
+    } catch (err) {
+      console.error("Failed to fetch subcategories:", err);
+      setError(err.message || "Could not load sub categories.");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchSubCategories();
-  }, []);
+  }, [fetchSubCategories]);
 
-  // ========================================
-  // ADD
-  // ========================================
+  const value = useMemo(() => {
+    const find = (id) => subCategories.find((s) => String(s._id) === String(id));
 
-  const addSubCategory = async (subCategory) => {
-    try {
-      const data = {
-        name: subCategory.name,
-
-        categoryId:
-          subCategory.categoryId ||
-          subCategory.category?._id,
-
-        description:
-          subCategory.description || "",
-
-        image:
-          subCategory.image || "",
-
-        status:
-          subCategory.status || "Active",
-
-        displayOrder:
-          Number(subCategory.displayOrder) || 1,
-      };
-
-      console.log(
-        "SUBCATEGORY CREATE DATA:",
-        data
+    // Replace one item locally with what the server returned.
+    const replace = (saved) =>
+      setSubCategories((prev) =>
+        prev.map((s) => (String(s._id) === String(saved._id) ? normalize(saved) : s))
       );
 
-      if (!data.categoryId) {
-        return {
-          success: false,
-          message: "Category is required.",
-        };
-      }
-
-      const result =
-        await createSubCategory(data);
-
-      if (result.success) {
-        await fetchSubCategories();
-      }
-
-      return result;
-    } catch (error) {
-      console.error(
-        "Add subcategory error:",
-        error
+    // Same category + same name (case-insensitive) already exists?
+    const isDuplicate = (payload, ignoreId) =>
+      subCategories.some(
+        (s) =>
+          String(s._id) !== String(ignoreId) &&
+          s.categoryId === payload.categoryId &&
+          s.name.trim().toLowerCase() === payload.name.toLowerCase()
       );
 
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to add subcategory.",
-      };
-    }
-  };
+    const addSubCategory = async (subCategory) => {
+      const payload = toPayload(subCategory);
+      if (!payload.categoryId) return fail("Please select a parent category.");
+      if (!payload.name) return fail("Please enter a sub category name.");
+      if (isDuplicate(payload)) return fail("This category already has a sub category with that name.");
 
-  // ========================================
-  // UPDATE
-  // Supports:
-  // updateSubCategory(id, data)
-  // ========================================
+      try {
+        const result = await createSubCategory(payload);
+        if (result.subCategory) {
+          setSubCategories((prev) => [normalize(result.subCategory), ...prev]);
+        }
+        return { success: true, subCategory: result.subCategory };
+      } catch (err) {
+        return fail(err.message || "Failed to add sub category.");
+      }
+    };
 
-  const updateSubCategory = async (
-    id,
-    updated
-  ) => {
-    try {
-      // Backward compatibility:
-      // updateSubCategory(updatedObject)
-      if (
-        typeof id === "object" &&
-        updated === undefined
-      ) {
+    // updateSubCategory(id, data) or updateSubCategory(dataWithId)
+    const updateSubCategory = async (id, updated) => {
+      if (typeof id === "object" && updated === undefined) {
         updated = id;
         id = updated._id;
       }
+      if (!id) return fail("Sub category ID is required.");
 
-      if (!id) {
-        return {
-          success: false,
-          message:
-            "Subcategory ID is required.",
-        };
+      const payload = toPayload({ ...find(id), ...updated });
+      if (!payload.categoryId) return fail("Please select a parent category.");
+      if (!payload.name) return fail("Please enter a sub category name.");
+      if (isDuplicate(payload, id)) return fail("This category already has a sub category with that name.");
+
+      try {
+        const result = await updateSubCategoryAPI(id, payload);
+        if (result.subCategory) replace(result.subCategory);
+        return { success: true, subCategory: result.subCategory };
+      } catch (err) {
+        return fail(err.message || "Failed to update sub category.");
       }
+    };
 
-      const data = {
-        name: updated.name,
-
-        categoryId:
-          updated.categoryId ||
-          updated.category?._id,
-
-        description:
-          updated.description || "",
-
-        image:
-          updated.image || "",
-
-        status:
-          updated.status || "Active",
-
-        displayOrder:
-          Number(updated.displayOrder) || 1,
-      };
-
-      if (!data.categoryId) {
-        return {
-          success: false,
-          message: "Category is required.",
-        };
-      }
-
-      console.log(
-        "SUBCATEGORY UPDATE DATA:",
-        data
-      );
-
-      const result =
-        await updateSubCategoryAPI(
-          id,
-          data
-        );
-
-      if (result.success) {
-        await fetchSubCategories();
-      }
-
-      return result;
-    } catch (error) {
-      console.error(
-        "Failed to update subcategory:",
-        error
-      );
-
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to update subcategory.",
-      };
-    }
-  };
-
-  // ========================================
-  // DELETE
-  // ========================================
-
-  const deleteSubCategory = async (id) => {
-    try {
-      if (!id) {
-        return {
-          success: false,
-          message:
-            "Subcategory ID is required.",
-        };
-      }
-
-      const result =
+    const deleteSubCategory = async (id) => {
+      try {
         await deleteSubCategoryAPI(id);
-
-      if (result.success) {
-        setSubCategories((prev) =>
-          prev.filter(
-            (item) =>
-              String(item._id) !==
-              String(id)
-          )
-        );
+        setSubCategories((prev) => prev.filter((s) => String(s._id) !== String(id)));
+        return { success: true };
+      } catch (err) {
+        return fail(err.message || "Failed to delete sub category.");
       }
+    };
 
-      return result;
-    } catch (error) {
-      console.error(
-        "Failed to delete subcategory:",
-        error
-      );
+    const patch = async (id, changes) => {
+      const item = find(id);
+      if (!item) return fail("Sub category not found.");
+      return updateSubCategory(id, { ...item, ...changes });
+    };
 
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to delete subcategory.",
-      };
-    }
-  };
+    const toggleStatus = (id) =>
+      patch(id, { status: find(id)?.status === "Active" ? "Inactive" : "Active" });
 
-  // ========================================
-  // TOGGLE STATUS
-  // ========================================
+    const toggleFeatured = (id) => patch(id, { featured: !find(id)?.featured });
 
-  const toggleStatus = async (id) => {
-    const subCategory =
-      subCategories.find(
-        (item) =>
-          String(item._id) ===
-          String(id)
-      );
-
-    if (!subCategory) {
-      return {
-        success: false,
-        message:
-          "Subcategory not found.",
-      };
-    }
-
-    return updateSubCategory(
-      subCategory._id,
-      {
-        ...subCategory,
-
-        categoryId:
-          subCategory.category?._id ||
-          subCategory.categoryId,
-
-        status:
-          subCategory.status === "Active"
-            ? "Inactive"
-            : "Active",
+    const duplicateSubCategory = async (subCategory) => {
+      // find a free "Name Copy", "Name Copy 2", ... in the same category
+      const base = `${subCategory.name} Copy`;
+      let name = base;
+      let n = 2;
+      while (isDuplicate({ name, categoryId: subCategory.categoryId })) {
+        name = `${base} ${n++}`;
       }
-    );
-  };
+      return addSubCategory({ ...subCategory, name, slug: "", featured: false });
+    };
 
-  // ========================================
-  // TOGGLE FEATURED
-  //
-  // NOTE:
-  // Backend currently does not have
-  // "featured" in SubCategory model.
-  //
-  // This will be enabled after we update
-  // the backend model/controller.
-  // ========================================
+    // Run one request per item, report how many failed.
+    const runBulk = async (ids, fn) => {
+      const results = await Promise.allSettled(ids.map(fn));
+      const failed = results.filter(
+        (r) => r.status === "rejected" || r.value?.success === false
+      ).length;
+      return failed
+        ? fail(`${failed} of ${ids.length} could not be updated.`)
+        : { success: true };
+    };
 
-  const toggleFeatured = async (id) => {
-    const subCategory =
-      subCategories.find(
-        (item) =>
-          String(item._id) ===
-          String(id)
-      );
+    const bulkDelete = (ids) => runBulk(ids, deleteSubCategory);
+    const bulkActivate = (ids) => runBulk(ids, (id) => patch(id, { status: "Active" }));
+    const bulkDeactivate = (ids) => runBulk(ids, (id) => patch(id, { status: "Inactive" }));
+    const bulkFeature = (ids) => runBulk(ids, (id) => patch(id, { featured: true }));
 
-    if (!subCategory) {
-      return {
-        success: false,
-        message:
-          "Subcategory not found.",
-      };
-    }
+    const total = subCategories.length;
+    const active = subCategories.filter((s) => s.status === "Active").length;
+    const inactive = total - active;
+    const featured = subCategories.filter((s) => s.featured).length;
 
     return {
-      success: false,
-      message:
-        "Featured support will be connected to MongoDB in the next backend update.",
-    };
-  };
-
-  // ========================================
-  // DUPLICATE
-  // ========================================
-
-  const duplicateSubCategory = async (
-    subCategory
-  ) => {
-    if (!subCategory) {
-      return {
-        success: false,
-        message:
-          "Subcategory data is missing.",
-      };
-    }
-
-    return addSubCategory({
-      name: `${subCategory.name} Copy`,
-
-      categoryId:
-        subCategory.category?._id ||
-        subCategory.categoryId,
-
-      description:
-        subCategory.description || "",
-
-      image:
-        subCategory.image || "",
-
-      status:
-        subCategory.status || "Active",
-
-      displayOrder:
-        subCategory.displayOrder || 1,
-    });
-  };
-
-  // ========================================
-  // BULK DELETE
-  // ========================================
-
-  const bulkDelete = async (ids) => {
-    try {
-      if (!ids || ids.length === 0) {
-        return {
-          success: false,
-          message:
-            "No subcategories selected.",
-        };
-      }
-
-      const results = await Promise.all(
-        ids.map((id) =>
-          deleteSubCategoryAPI(id)
-        )
-      );
-
-      setSubCategories((prev) =>
-        prev.filter(
-          (item) =>
-            !ids.some(
-              (id) =>
-                String(id) ===
-                String(item._id)
-            )
-        )
-      );
-
-      return {
-        success: true,
-        results,
-      };
-    } catch (error) {
-      console.error(
-        "Bulk delete error:",
-        error
-      );
-
-      await fetchSubCategories();
-
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to delete selected subcategories.",
-      };
-    }
-  };
-
-  // ========================================
-  // BULK ACTIVATE
-  // ========================================
-
-  const bulkActivate = async (ids) => {
-    try {
-      if (!ids || ids.length === 0) {
-        return {
-          success: false,
-          message:
-            "No subcategories selected.",
-        };
-      }
-
-      const selectedItems =
-        subCategories.filter((item) =>
-          ids.some(
-            (id) =>
-              String(id) ===
-              String(item._id)
-          )
-        );
-
-      for (const item of selectedItems) {
-        await updateSubCategoryAPI(
-          item._id,
-          {
-            name: item.name,
-
-            categoryId:
-              item.category?._id ||
-              item.categoryId,
-
-            description:
-              item.description || "",
-
-            image:
-              item.image || "",
-
-            status: "Active",
-
-            displayOrder:
-              item.displayOrder || 1,
-          }
-        );
-      }
-
-      await fetchSubCategories();
-
-      return {
-        success: true,
-      };
-    } catch (error) {
-      console.error(
-        "Bulk activate error:",
-        error
-      );
-
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to activate selected subcategories.",
-      };
-    }
-  };
-
-  // ========================================
-  // BULK DEACTIVATE
-  // ========================================
-
-  const bulkDeactivate = async (ids) => {
-    try {
-      if (!ids || ids.length === 0) {
-        return {
-          success: false,
-          message:
-            "No subcategories selected.",
-        };
-      }
-
-      const selectedItems =
-        subCategories.filter((item) =>
-          ids.some(
-            (id) =>
-              String(id) ===
-              String(item._id)
-          )
-        );
-
-      for (const item of selectedItems) {
-        await updateSubCategoryAPI(
-          item._id,
-          {
-            name: item.name,
-
-            categoryId:
-              item.category?._id ||
-              item.categoryId,
-
-            description:
-              item.description || "",
-
-            image:
-              item.image || "",
-
-            status: "Inactive",
-
-            displayOrder:
-              item.displayOrder || 1,
-          }
-        );
-      }
-
-      await fetchSubCategories();
-
-      return {
-        success: true,
-      };
-    } catch (error) {
-      console.error(
-        "Bulk deactivate error:",
-        error
-      );
-
-      return {
-        success: false,
-        message:
-          error.message ||
-          "Failed to deactivate selected subcategories.",
-      };
-    }
-  };
-
-  // ========================================
-  // BULK FEATURE
-  //
-  // Backend support will be added later.
-  // ========================================
-
-  const bulkFeature = async (ids) => {
-    if (!ids || ids.length === 0) {
-      return {
-        success: false,
-        message:
-          "No subcategories selected.",
-      };
-    }
-
-    return {
-      success: false,
-      message:
-        "Featured support will be connected to MongoDB in the next backend update.",
-    };
-  };
-
-  // ========================================
-  // STATS
-  // ========================================
-
-  const totalSubCategories =
-    subCategories.length;
-
-  const activeSubCategories =
-    subCategories.filter(
-      (item) =>
-        item.status === "Active"
-    ).length;
-
-  const inactiveSubCategories =
-    subCategories.filter(
-      (item) =>
-        item.status === "Inactive"
-    ).length;
-
-  // ========================================
-  // CONTEXT VALUE
-  // ========================================
-
-  const value = useMemo(
-    () => ({
       subCategories,
       loading,
-
+      error,
       fetchSubCategories,
 
       addSubCategory,
       updateSubCategory,
       deleteSubCategory,
+      duplicateSubCategory,
 
       toggleStatus,
       toggleFeatured,
-
-      duplicateSubCategory,
 
       bulkDelete,
       bulkActivate,
       bulkDeactivate,
       bulkFeature,
 
-      totalSubCategories,
-      activeSubCategories,
-      inactiveSubCategories,
-    }),
-    [
-      subCategories,
-      loading,
-      totalSubCategories,
-      activeSubCategories,
-      inactiveSubCategories,
-    ]
-  );
+      // used by SubCategoryStats
+      total,
+      active,
+      inactive,
+      featured,
+      // older names, kept for compatibility
+      totalSubCategories: total,
+      activeSubCategories: active,
+      inactiveSubCategories: inactive,
+    };
+  }, [subCategories, loading, error, fetchSubCategories]);
 
   return (
-    <SubCategoryContext.Provider
-      value={value}
-    >
+    <SubCategoryContext.Provider value={value}>
       {children}
     </SubCategoryContext.Provider>
   );
 }
 
-export const useSubCategories = () =>
-  useContext(SubCategoryContext);
+export const useSubCategories = () => useContext(SubCategoryContext);

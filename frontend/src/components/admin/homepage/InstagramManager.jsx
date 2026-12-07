@@ -17,12 +17,13 @@ function InstagramManager() {
       setUploading(true);
       const url = await uploadFile(file);
       await addInstagramMedia({ title: form.title, type: form.type, url });
-    } catch (error) {
-      await addInstagramMedia({ title: form.title, type: form.type, url: URL.createObjectURL(file) });
-    } finally {
-      setUploading(false);
       setForm({ title: "", type: "image" });
       setShowForm(false);
+    } catch (error) {
+      // keep the form open so the admin can retry
+      alert(`Upload failed: ${error.message}. Please check your connection and try again.`);
+    } finally {
+      setUploading(false);
     }
   };
 

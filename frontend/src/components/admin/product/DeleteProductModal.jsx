@@ -62,7 +62,7 @@ function DeleteProductModal({ open, onClose, onDelete, product }) {
 
           <button
             onClick={() => {
-              onDelete(product.id);
+              onDelete(product._id ?? product.id);
               handleClose();
             }}
             className="flex-1 bg-red-500 text-white rounded-xl py-3 transition-all duration-200 hover:bg-red-600 hover:shadow-lg active:scale-95"
