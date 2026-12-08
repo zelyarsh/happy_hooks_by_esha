@@ -12,6 +12,7 @@ import ProductDetails from "../pages/ProductDetails";
 import Profile from "../pages/Profile";
 import Checkout from "../pages/Checkout";
 import CustomOrder from "../pages/CustomOrder";
+import NotFound from "../pages/NotFound";
 
 import MainLayout from "../layout/MainLayout";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
@@ -37,7 +38,13 @@ function AppRoutes() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/checkout" element={<Checkout />} />
         </Route>
+
+        {/* Any other shop address */}
+        <Route path="*" element={<NotFound />} />
       </Route>
+
+      {/* Admin pages are handled by AdminRoutes - render nothing here */}
+      <Route path="/admin/*" element={null} />
     </Routes>
   );
 }
